@@ -1,0 +1,15 @@
+{
+  "richtungen": [
+    {"id": "lager", "name": "Lagerlogistik", "beschreibung": "Wareneingang, Kommissionierung, Lagerverwaltung, Staplerfahren", "beispiele": ["Fachkraft für Lagerlogistik", "Lagermitarbeiter"], "queries": ["Lagermitarbeiter", "Fachkraft Lagerlogistik"], "herkunft": "erfahrung", "remote": false},
+    {"id": "disposition", "name": "Disposition / Materialwirtschaft", "beschreibung": "Bestellungen, Bestände, Touren planen im Büro", "beispiele": ["Disponent", "Materialdisponent"], "queries": ["Disponent", "Materialdisponent"], "herkunft": "wunsch", "remote": false}
+  ],
+  "nicht_passend": ["Buchhaltung", "Vertrieb", "IT", "Beratung"],
+  "staerken": ["6 Jahre Lagerarbeit, Staplerschein", "Lagerverwaltungssystem (WMS) im Alltag", "Inventur und Bestandskontrolle"],
+  "ausbildung": "Berufsausbildung Lagerwirtschaft (Polen), in Deutschland teilweise anerkannt",
+  "sprachen": {"deutsch": "B1", "englisch": "keine"},
+  "fuehrung_ok": false,
+  "kalibrierung": {"passt": ["Fachkraft für Lagerlogistik", "Disponent Materialwirtschaft"], "passt_nicht": ["Supply Chain Consultant", "Einkäufer"]},
+  "erfolge": [],
+  "brief_hinweise": [],
+  "vorlieben": {"wenig_telefon": true, "aufstieg_wichtig": false, "ohne_zeitarbeit": false, "grosser_arbeitgeber": false, "team_wichtig": false}
+}

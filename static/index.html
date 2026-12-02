@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Search</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Job Search <span class="muted" id="lastRun"></span></div>
+  <div class="actions">
+    <div class="lang" role="group" aria-label="Sprache / Язык">
+      <button data-lang="ru">RU</button><button data-lang="de">DE</button>
+    </div>
+    <button id="btnSetup" class="neutral" data-i18n="btn.setup"></button>
+    <button id="btnAlerts" class="ghost" data-i18n="btn.alerts" data-i18n-title="btn.alertsTip"></button>
+    <button id="btnScore" class="ghost" hidden></button>
+    <button id="btnAdd" class="ghost" data-i18n="btn.add"></button>
+    <button id="btnCollect" data-i18n="btn.collect"></button>
+  </div>
+</header>
+<div id="keyWarn" class="warn" hidden>
+  <b data-i18n="key.title"></b><span data-i18n="key.text"></span>
+  <div class="keyrow">
+    <input id="keyInput" type="password" placeholder="sk-..." autocomplete="off">
+    <button id="btnKey" data-i18n="key.save"></button>
+  </div>
+  <div id="keyMsg" class="muted"></div>
+</div>
+<div id="inbox" class="inbox" hidden></div>
+<div id="progress" class="progress" hidden>
+  <div class="bar"><div id="barFill"></div></div>
+  <div id="progText" class="muted"></div>
+</div>
+
+<nav class="tabs">
+  <button data-tab="neu" class="active"><span data-i18n="tab.neu"></span> <span class="cnt" id="c-neu"></span></button>
+  <button data-tab="initiativ"><span data-i18n="tab.initiativ"></span> <span class="cnt" id="c-ini"></span></button>
+  <button data-tab="board" data-i18n="tab.board"></button>
+  <button data-tab="remind"><span data-i18n="tab.remind"></span> <span class="cnt" id="c-rem"></span></button>
+  <button data-tab="filtered" data-i18n="tab.filtered"></button>
+  <button data-tab="stats" data-i18n="tab.stats"></button>
+</nav>
+
+<main>
+  <section id="tab-neu">
+    <div class="filters">
+      <select id="fCat"><option value="" data-i18n="f.allCats"></option><option value="__main" data-i18n="f.mainOnly"></option></select>
+      <select id="fSrc">
+        <option value="" data-i18n="f.allSrc"></option>
+        <option value="arbeitsagentur" data-i18n="src.arbeitsagentur"></option>
+        <option value="google" data-i18n="src.googleLong"></option>
+        <option value="adzuna" data-i18n="src.adzuna"></option>
+        <option value="jooble" data-i18n="src.jooble"></option>
+        <option value="bund" data-i18n="src.bund"></option>
+        <option value="karriere_nrw" data-i18n="src.karriere_nrw"></option>
+        <option value="interamt" data-i18n="src.interamt"></option>
+        <option value="arbeitnow" data-i18n="src.arbeitnow"></option>
+        <option value="mail_alert" data-i18n="src.mailLong"></option>
+        <option value="manuell" data-i18n="src.manuellLong"></option>
+        <option value="initiativ" data-i18n="src.initiativ"></option>
+      </select>
+      <label><span data-i18n="f.scoreFrom"></span> <input id="fScore" type="number" min="0" max="100" step="10" value="50"></label>
+      <label><span data-i18n="f.sort"></span> <select id="fSort">
+        <option value="best" data-i18n="f.sortBest"></option><option value="score" data-i18n="f.sortScore"></option>
+        <option value="relevanz" data-i18n="f.sortRel"></option><option value="neu" data-i18n="f.sortNew"></option></select></label>
+      <label><input id="fRemote" type="checkbox"> <span data-i18n="f.remote"></span></label>
+      <label><input id="fCompany" type="checkbox" checked> <span data-i18n="f.company"></span></label>
+      <label><input id="fToday" type="checkbox"> <span data-i18n="f.today"></span> <span class="cnt" id="c-today"></span></label>
+      <label><input id="fNeedText" type="checkbox"> <span data-i18n="f.needText"></span> <span class="cnt" id="c-needtext"></span></label>
+      <input id="fText" type="search" data-i18n-ph="f.search">
+    </div>
+    <div id="listNeu" class="list"></div>
+  </section>
+  <section id="tab-initiativ" hidden>
+    <p class="muted" data-i18n="ini.hint"></p>
+    <div id="listIni"></div>
+  </section>
+  <section id="tab-board" hidden>
+    <div class="filters">
+      <input id="bText" type="search" data-i18n-ph="b.search">
+      <label><span data-i18n="f.sort"></span> <select id="bSort">
+        <option value="new" data-i18n="b.sortNew"></option><option value="old" data-i18n="b.sortOld"></option>
+        <option value="company" data-i18n="b.sortCompany"></option></select></label>
+      <label><input id="bOverdue" type="checkbox"> <span data-i18n="b.onlyOverdue"></span></label>
+    </div>
+    <div id="boardSum" class="board-sum muted"></div>
+    <div id="board" class="board"></div>
+  </section>
+  <section id="tab-remind" hidden>
+    <p class="muted" data-i18n="rem.hint"></p>
+    <div id="listRem"></div>
+  </section>
+  <section id="tab-filtered" hidden>
+    <p class="muted" data-i18n="filtered.hint"></p>
+    <div id="listFiltered" class="list"></div>
+  </section>
+  <section id="tab-stats" hidden>
+    <h3 data-i18n="stats.sources"></h3>
+    <div id="sources" class="stats"></div>
+    <div class="srcbox">
+      <b data-i18n="serp.title"></b><span data-i18n="serp.text"></span>
+      <div id="serpState" class="muted"></div>
+      <div class="keyrow"><input id="serpInput" type="password" data-i18n-ph="serp.placeholder" autocomplete="off">
+        <button id="btnSerp" data-i18n="key.save"></button></div>
+      <div id="serpMsg" class="muted"></div>
+    </div>
+    <div class="srcbox">
+      <b>Adzuna</b><span data-i18n="adzuna.text"></span>
+      <div id="adzunaState" class="muted"></div>
+      <div class="keyrow"><input id="adzunaId" placeholder="app_id" autocomplete="off"></div>
+      <div class="keyrow"><input id="adzunaKey" type="password" placeholder="app_key" autocomplete="off">
+        <button id="btnAdzuna" data-i18n="key.save"></button></div>
+      <div id="adzunaMsg" class="muted"></div>
+    </div>
+    <div class="srcbox">
+      <b>Jooble</b><span data-i18n="jooble.text"></span>
+      <div id="joobleState" class="muted"></div>
+      <div class="keyrow"><input id="joobleKey" type="password" data-i18n-ph="jooble.placeholder" autocomplete="off">
+        <button id="btnJooble" data-i18n="key.save"></button></div>
+      <div id="joobleMsg" class="muted"></div>
+    </div>
+    <div class="srcbox">
+      <b data-i18n="mailbox.title"></b><span data-i18n="mailbox.text"></span>
+      <div id="mailState" class="muted"></div>
+      <div class="keyrow"><input id="mailAddr" type="email" data-i18n-ph="mailbox.addr" autocomplete="off"></div>
+      <div class="keyrow"><input id="mailPwd" type="password" data-i18n-ph="mailbox.pwd" autocomplete="off">
+        <button id="btnMail" data-i18n="mailbox.connect"></button></div>
+      <div class="row"><button id="btnMailCheck" class="small neutral" data-i18n="mailbox.check"></button></div>
+      <div id="mailMsg" class="muted"></div>
+    </div>
+    <h3 data-i18n="stats.spend"></h3>
+    <div id="spend" class="stats"></div>
+    <p class="muted" data-i18n="stats.spendNote"></p>
+    <h3 data-i18n="stats.apps"></h3><div id="stats"></div>
+    <h3 data-i18n="abs.title"></h3><div id="absagen"></div>
+   <h3 data-i18n="stats.log"></h3><pre id="log" class="log"></pre></section>
+</main>
+
+<div id="drawer" class="drawer" hidden>
+  <div class="drawer-bg" data-close></div>
+  <aside class="drawer-panel">
+    <button class="close" data-close data-i18n-title="close">×</button>
+    <div id="detail"></div>
+  </aside>
+</div>
+<div id="wizard" class="wizard" hidden>
+  <div class="wiz-panel" id="wizBody" role="dialog" aria-modal="true"></div>
+</div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="setup.js"></script>
+</body>
+</html>

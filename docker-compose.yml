@@ -1,0 +1,12 @@
+# Запуск:  docker compose up -d      → открыть http://localhost:8765
+# Стоп:    docker compose down
+# После изменений в коде или новой версии:  docker compose up -d --build
+services:
+  job-search:
+    build: .
+    container_name: job-search-89m
+    ports:
+      - "127.0.0.1:${PORT:-8765}:8765"   # только с этого компьютера; другой порт: PORT=8780 docker compose up -d
+    volumes:
+      - ./:/app                 # код и ваши данные (.env, profile/, lebenslauf/, data/, bewerbungen/) — в этой папке
+    restart: unless-stopped     # запускается сам вместе с Docker Desktop

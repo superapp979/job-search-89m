@@ -1,0 +1,8 @@
+.env
+config.json
+profile/
+lebenslauf/
+data/
+bewerbungen/
+.git/
+__pycache__/

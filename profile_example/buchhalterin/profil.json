@@ -1,0 +1,15 @@
+{
+  "richtungen": [
+    {"id": "buchhaltung", "name": "Buchhaltung", "beschreibung": "Kreditoren-/Debitorenbuchhaltung, Finanzbuchhaltung, Monats- und Jahresabschluss", "beispiele": ["Finanzbuchhalterin", "Kreditorenbuchhalterin", "Bilanzbuchhalterin"], "queries": ["Finanzbuchhalter", "Kreditorenbuchhalter", "Bilanzbuchhalter"], "herkunft": "erfahrung", "remote": true},
+    {"id": "controlling", "name": "Controlling", "beschreibung": "Reporting, Budgetplanung, Kostenrechnung", "beispiele": ["Junior Controllerin", "Controllerin"], "queries": ["Junior Controller", "Controller"], "herkunft": "wunsch", "remote": true}
+  ],
+  "nicht_passend": ["Vertrieb", "Steuerberatung mit Mandanten", "IT-Entwicklung", "Lager und Logistik"],
+  "staerken": ["8 Jahre Finanzbuchhaltung (Kreditoren, Debitoren, Monatsabschluss)", "SAP FI und DATEV", "Teamleitung von 3 Personen"],
+  "ausbildung": "Studium Betriebswirtschaft (Bachelor, in Deutschland anerkannt)",
+  "sprachen": {"deutsch": "B2", "englisch": "C1"},
+  "fuehrung_ok": false,
+  "kalibrierung": {"passt": ["Kreditorenbuchhalter (m/w/d)", "Junior Controller"], "passt_nicht": ["Steuerfachangestellte", "Vertriebscontroller im Außendienst"]},
+  "erfolge": ["Einführung von DATEV Unternehmen online im Team"],
+  "brief_hinweise": [],
+  "vorlieben": {"wenig_telefon": false, "aufstieg_wichtig": true, "ohne_zeitarbeit": true, "grosser_arbeitgeber": false, "team_wichtig": false}
+}
