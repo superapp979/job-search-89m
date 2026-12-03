@@ -16,6 +16,7 @@ from .scoring import ScoringError, _chat
 
 PROMPT = """Das ist eine automatische Jobalarm-E-Mail einer Jobbörse. Extrahiere ALLE darin enthaltenen Stellenangebote.
 Links sind als [L<n>] markiert. Ignoriere Navigations-, Konto- und Werbelinks („Alle Jobs ansehen“, „Abmelden“ usw.).
+"location": Ort immer auf Deutsch und in lateinischer Schrift (z. B. „Эссен (Гибридный формат работы)“ → „Essen (hybrid)“, „Мюнхен“ → „München“).
 
 {text}
 
@@ -78,15 +79,20 @@ def fetch(db, cfg, progress=None):
     m = mail._connect()
     jobs = []
     try:
-        m.select("INBOX", readonly=True)
-        nums = set()
-        for s in senders:  # senders: {"часть адреса отправителя": "название площадки"}
-            typ, data = m.search(None, "SINCE", start.strftime("%d-%b-%Y"), "FROM", f'"{s}"')
-            nums.update((data[0] or b"").split())
-        for num in sorted(nums, key=int):
-            typ, raw = m.fetch(num, "(BODY.PEEK[])")
-            if typ != "OK" or not raw or not raw[0]:
+        # Входящие + «Спам»: Gmail часто кладёт рассылки LinkedIn в спам
+        found_msgs = []
+        for folder in mail._folders(m):
+            if m.select(folder, readonly=True)[0] != "OK":
                 continue
+            nums = set()
+            for s in senders:  # senders: {"часть адреса отправителя": "название площадки"}
+                typ, data = m.search(None, "SINCE", start.strftime("%d-%b-%Y"), "FROM", f'"{s}"')
+                nums.update((data[0] or b"").split())
+            for num in sorted(nums, key=int):
+                typ, raw = m.fetch(num, "(BODY.PEEK[])")
+                if typ == "OK" and raw and raw[0]:
+                    found_msgs.append((num, raw))
+        for num, raw in found_msgs:
             msg = email.message_from_bytes(raw[0][1])
             mid = "alert:" + (msg.get("Message-ID") or num.decode())
             if db.q("SELECT 1 FROM mails WHERE msg_id=?", (mid,)):

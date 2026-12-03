@@ -247,10 +247,12 @@ def alerts_check(days=30):
     out = {}
     m = mail._connect()
     try:
-        m.select("INBOX", readonly=True)
-        for addr, name in senders.items():
-            typ, data = m.search(None, "SINCE", since, "FROM", f'"{addr}"')
-            out[name] = out.get(name, 0) + len((data[0] or b"").split())
+        for folder in mail._folders(m):  # Входящие + «Спам» (туда часто попадает LinkedIn)
+            if m.select(folder, readonly=True)[0] != "OK":
+                continue
+            for addr, name in senders.items():
+                typ, data = m.search(None, "SINCE", since, "FROM", f'"{addr}"')
+                out[name] = out.get(name, 0) + len((data[0] or b"").split())
     finally:
         try:
             m.logout()
