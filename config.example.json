@@ -59,19 +59,19 @@
   "openai_daily_budget_usd": 1.0,
   "openai_prices_note": "Цены за 1 млн токенов в USD (примерные). Проверьте актуальные: openai.com/api/pricing, claude.com/pricing, ai.google.dev/pricing",
   "openai_prices": {
-    "gpt-5-mini": {
-      "in": 0.25,
-      "cached": 0.025,
-      "out": 2.0
+    "gpt-6-luna": {
+      "in": 0.1,
+      "cached": 0.01,
+      "out": 0.5
     },
-    "gpt-5-nano": {
-      "in": 0.05,
-      "cached": 0.005,
-      "out": 0.4
+    "gpt-6.1-terra": {
+      "in": 1.0,
+      "cached": 0.05,
+      "out": 5.0
     },
-    "gpt-5": {
-      "in": 1.25,
-      "cached": 0.125,
+    "gpt-6.2-sol": {
+      "in": 2.0,
+      "cached": 0.1,
       "out": 10.0
     },
     "claude-opus-5-5": {
@@ -89,15 +89,15 @@
       "cached": 0.01,
       "out": 0.5
     },
-    "gemini-2.5-flash": {
+    "gemini-3.5-flash-lite": {
       "in": 0.3,
-      "cached": 0.075,
+      "cached": 0.03,
       "out": 2.5
     },
-    "gemini-2.5-pro": {
-      "in": 1.25,
-      "cached": 0.31,
-      "out": 10.0
+    "gemini-3.8-flash": {
+      "in": 1.5,
+      "cached": 0.15,
+      "out": 7.5
     }
   },
   "bewerbung": {
@@ -157,5 +157,10 @@
     "ort": "",
     "telefon": "",
     "email": ""
+  },
+  "personio": {
+    "enabled": true,
+    "auto": true,
+    "companies": {}
   }
 }

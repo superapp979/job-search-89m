@@ -14,7 +14,7 @@ PROVIDERS = {
     "openai": {
         "name": "OpenAI (ChatGPT)", "env": "OPENAI_API_KEY", "key_hint": "sk-...",
         "key_url": "https://platform.openai.com/api-keys",
-        "models": ["gpt-5-mini", "gpt-5", "gpt-5-nano"],
+        "models": ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"],
     },
     "anthropic": {
         "name": "Claude (Anthropic)", "env": "ANTHROPIC_API_KEY", "key_hint": "sk-ant-...",
@@ -24,8 +24,21 @@ PROVIDERS = {
     "gemini": {
         "name": "Gemini (Google)", "env": "GEMINI_API_KEY", "key_hint": "AIza...",
         "key_url": "https://aistudio.google.com/apikey",
-        "models": ["gemini-2.5-flash", "gemini-2.5-pro"],
+        "models": ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
     },
+}
+
+
+# Модели, которые провайдер отключил или убрал из продажи → чем заменить. Старое имя может остаться в .env
+# у тех, кто настроил программу раньше: без замены оценка просто остановилась бы (gpt-5-mini отключена в 12.2026).
+REPLACED = {
+    "gpt-5-mini": "gpt-6-luna", "gpt-5-nano": "gpt-6-luna", "gpt-5": "gpt-6.1-terra",
+    "gemini-2.5-flash": "gemini-3.5-flash-lite", "gemini-2.5-pro": "gemini-3.8-flash",
+}
+# Письма пишет модель посильнее (естественный немецкий), массовые оценки — выбранная дешёвая.
+# Если человек сам выбрал сильную модель, письма пишет она же. Своя модель для писем: .env → AI_LETTER_MODEL.
+LETTER_UPGRADE = {
+    "gpt-6-luna": "gpt-6.1-terra", "claude-haiku-5-5": "claude-sonnet-5-5", "gemini-3.5-flash-lite": "gemini-3.8-flash",
 }
 
 
@@ -41,7 +54,11 @@ def provider():
 def model():
     p = provider()
     m = os.environ.get("AI_MODEL") or (os.environ.get("OPENAI_MODEL") if p == "openai" else "")
-    return m or PROVIDERS[p]["models"][0]
+    return REPLACED.get(m, m) or PROVIDERS[p]["models"][0]
+
+
+def letter_model():
+    return os.environ.get("AI_LETTER_MODEL") or LETTER_UPGRADE.get(model(), model())
 
 
 def api_key(p=None):
@@ -88,8 +105,10 @@ def chat(messages, json_mode=True, timeout=180, effort=None, files=(), on_usage=
         msgs = ([{"role": "system", "content": system}] if system else []) + \
                [{"role": "user", "content": content if b64 else user_text}]
         body = {"model": m, "messages": msgs}
-        effort = effort or os.environ.get("OPENAI_REASONING", "minimal")  # без долгих «размышлений» — они самые дорогие
-        if effort and m.startswith(("gpt-5", "o")):
+        effort = effort or os.environ.get("OPENAI_REASONING", "low")  # без долгих «размышлений» — они самые дорогие
+        if effort == "minimal":
+            effort = "low"  # новые модели (gpt-6) не знают «minimal»
+        if effort and m.startswith(("gpt-5", "gpt-6", "o")):
             body["reasoning_effort"] = effort
         if json_mode:
             body["response_format"] = {"type": "json_object"}

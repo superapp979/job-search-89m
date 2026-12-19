@@ -41,6 +41,8 @@ def load_config():
     example = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
     for key, val in example.items():  # новые разделы после обновления программы
         data.setdefault(key, val)
+    for m, price in (example.get("openai_prices") or {}).items():  # цены новых моделей — и в старом config.json
+        data["openai_prices"].setdefault(m, price)
     cats = categories_from_profile(data)
     if cats:
         data["categories"] = cats
@@ -155,6 +157,9 @@ CREATE TABLE IF NOT EXISTS mails (
 );
 CREATE TABLE IF NOT EXISTS query_runs (
     query_key TEXT PRIMARY KEY, last_at TEXT
+);
+CREATE TABLE IF NOT EXISTS firmen_seiten (   -- карьерные страницы фирм на Personio, найденные программой (source_personio.discover)
+    sub TEXT PRIMARY KEY, name TEXT, ok INTEGER, checked_at TEXT
 );
 CREATE TABLE IF NOT EXISTS history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -7,9 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from .core import default_category
-from . import source_adzuna, source_alerts, source_arbeitnow, source_ba, source_bund, source_google, source_interamt, source_jooble, source_karriere_nrw
+from . import source_adzuna, source_alerts, source_arbeitnow, source_ba, source_bund, source_google, source_interamt, source_jooble, source_karriere_nrw, source_personio
 from .core import now
-from .filters import priority_employer, dedup_key, description_filter, far_remote_filter, location_filter, title_filter
+from .filters import priority_employer, dedup_key, description_filter, far_remote_filter, location_filter, nearby, title_filter
 
 
 _EDU = re.compile(r"ausbildung|duales studium|studium|praktik|werkstudent|werkstudier|schüler|azubi|trainee-programm|abschlussarbeit|bachelorarbeit|masterarbeit", re.I)
@@ -79,6 +79,7 @@ def collect(db, cfg, progress, google_sweep=False):
     _collect_interamt(db, cfg, progress, stats, store)
     _collect_priority(db, cfg, progress, stats, store)
     _collect_alerts(db, cfg, progress, stats, store)
+    _collect_personio(db, cfg, progress, stats, store)  # последним: фирмы региона берёт из найденного выше
 
     stats["neu_nach_quelle"] = by_source
     db.x("UPDATE runs SET finished_at=?, summary=? WHERE id=?", (now(), json.dumps(stats, ensure_ascii=False), run_id))
@@ -378,6 +379,34 @@ def _collect_interamt(db, cfg, progress, stats, store):
     for job, raw, label in jobs:
         store(job, default_category(cfg), f"interamt: {label}", {}, raw, loc_check=lambda *a: None)  # радиус уже задан в поиске
     progress.update(done=1)
+
+
+# ---------- Сайты фирм (Personio): фирмы региона, найденные программой, и добавленные пользователем ----------
+
+def _collect_personio(db, cfg, progress, stats, store):
+    pcfg = cfg.get("personio") or {}
+    if not pcfg.get("enabled", True):
+        return
+    if pcfg.get("auto", True):
+        progress.update(stage="Сайты фирм", detail="ищу страницы вакансий фирм вашего региона", done=0, total=1)
+        try:
+            near = nearby()
+            n = source_personio.discover(db, lambda loc: any(c in (loc or "").lower() for c in near), log=progress.log)
+            if n:
+                progress.log(f"Сайты фирм: найдено новых страниц вакансий — {n}")
+        except Exception as e:
+            progress.log(f"Сайты фирм, ошибка поиска: {e}")
+    firms = source_personio.companies(db, cfg)
+    for i, (sub, name) in enumerate(firms.items(), 1):
+        progress.update(stage="Сайты фирм", detail=name, done=i, total=len(firms))
+        try:
+            jobs = source_personio.fetch_company(sub, name)
+        except Exception as e:
+            stats["fehler"] += 1
+            progress.log(f"Сайт фирмы {name}, ошибка: {e}")
+            continue
+        for job, raw in jobs:
+            store(job, default_category(cfg), "сайт фирмы", {}, raw, loc_check=location_filter)
 
 
 # ---------- Рекомендованные работодатели (config: priority_employers): все их вакансии, без фильтра по городу ----------

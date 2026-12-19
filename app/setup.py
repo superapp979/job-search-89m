@@ -18,6 +18,7 @@ SOURCES = [
     {"id": "bund", "name": "service.bund.de — öffentlicher Dienst in Ihrer Region (Bund, Land, Kommunen)", "scope": "all"},
     {"id": "interamt", "name": "Interamt — öffentlicher Dienst (Bund, Länder, Kommunen)", "scope": "all"},
     {"id": "arbeitnow", "name": "Arbeitnow — oft IT und Englisch", "scope": "all", "english": True},
+    {"id": "personio", "name": "Karriereseiten von Firmen in Ihrer Region (Personio)", "scope": "all"},
     {"id": "karriere_nrw", "name": "karriere.nrw — Landesverwaltung NRW", "scope": "land",
      "land": ["Nordrhein-Westfalen"]},
 ]
@@ -86,6 +87,27 @@ Antworte NUR mit JSON:
   "beispiele": ["3–5 typische deutsche Stellentitel"], "queries": ["4–8 kurze deutsche Suchbegriffe für Jobbörsen, ohne (m/w/d)"],
   "herkunft": "wunsch"}}]}}"""
 
+BAUSTEINE_PROMPT = """Eine Person sucht in Deutschland Arbeit. Schreibe 3–6 kurze, wiederverwendbare Absätze für ihre Anschreiben.
+Sie wählt später pro Bewerbung 1–3 davon aus. Quelle sind NUR der Lebenslauf und ihre eigenen Worte. Erfinde NICHTS
+(keine Zahlen, Systeme, Erfolge, Eigenschaften), übertreibe nicht.
+
+## Eigene Worte der Person (evtl. auf Russisch, diktiert)
+{text}
+
+## Lebenslauf
+{cv}
+
+## Regeln
+- 1 Absatz Motivation (nur, wenn die eigenen Worte etwas dazu sagen), 2–4 Absätze mit je EINEM konkreten Beispiel aus der
+  Arbeit (Aufgabe, was getan wurde, Ergebnis nur wenn belegt), 1 Absatz zum Umgang mit Neuem/Lücken (wenn belegt).
+- Je 35–70 Wörter, 2–4 vollständige, gut verbundene Sätze (keine abgehackten Kurzsätze wie „Es bestand aus drei Personen.“),
+  sachlicher, professioneller Ton, kein Pathos. Lieber 3 gute Absätze als 6 dünne. Sprachniveau und Kurse für sich genommen
+  sind kein Absatz. Keine Gedankenstriche, keine
+  Floskeln („motiviert, engagiert und teamfähig“, „Mehrwert“, „mit großer Begeisterung“). Keine Sätze aus dem Lebenslauf kopieren.
+- Kein Bezug auf eine bestimmte Firma, keine Anrede, kein Schlusssatz.
+
+Antworte NUR mit JSON: {{"absaetze": [{{"de": "Absatz auf Deutsch", "ru": "точный перевод этого абзаца на русский"}}]}}"""
+
 GEO_PROMPT = """Ort in Deutschland: {city}. Suchradius: {radius} km.
 Antworte NUR mit JSON:
 {{"ort": "offizieller Ortsname", "plz": "eine typische PLZ (Zentrum)", "lat": Breitengrad, "lon": Längengrad,
@@ -94,8 +116,8 @@ Antworte NUR mit JSON:
 Ist der Ort nicht in Deutschland oder unbekannt: {{"fehler": "kurze Erklärung"}}."""
 
 
-def _ask(prompt, files=(), timeout=240):
-    text = llm.chat([{"role": "user", "content": prompt}], files=files, timeout=timeout, effort="low")
+def _ask(prompt, files=(), timeout=240, m=None):
+    text = llm.chat([{"role": "user", "content": prompt}], files=files, timeout=timeout, effort="low", m=m)
     try:
         return json.loads(text)
     except json.JSONDecodeError:
@@ -160,6 +182,8 @@ def state():
         "sources": sources_for(cfg), "key_sources": [dict(s, has=bool(os.environ.get(s["env"]))) for s in KEY_SOURCES],
         "absender": cfg.get("absender") or draft.get("absender") or {},
         "bewerbung": {**(cfg.get("bewerbung") or {}), **({"cv_pdf": draft["cv_pdf"]} if draft.get("cv_pdf") else {})},
+        "bausteine": read("bausteine.md"),
+        "firmen": [f"{sub}.jobs.personio.de {name}" for sub, name in ((cfg.get("personio") or {}).get("companies") or {}).items()],
         "has_mail": bool(os.environ.get("MAIL_APP_PASSWORD")), "mail_address": os.environ.get("MAIL_ADDRESS", ""),
     }
 
@@ -235,6 +259,18 @@ def draft_dirs(text, single=False):
     return _clean_profil({"richtungen": res.get("richtungen") or []}).get("richtungen") or []
 
 
+def draft_bausteine(text):
+    """Черновик своих абзацев для писем: по резюме и рассказу человека. Немецкий текст + перевод для проверки."""
+    cv = (PROFILE_DIR / "lebenslauf.txt").read_text(encoding="utf-8") if (PROFILE_DIR / "lebenslauf.txt").exists() else ""
+    if not cv.strip():
+        raise llm.LLMError("Сначала загрузите резюме (шаг «Резюме»)")
+    res = _ask(BAUSTEINE_PROMPT.format(text=(text or "").strip()[:4000] or "(keine Angabe)", cv=cv[:12000]), m=llm.letter_model())
+    rows = [a for a in res.get("absaetze") or [] if isinstance(a, dict) and (a.get("de") or "").strip()]
+    if not rows:
+        raise llm.LLMError("ИИ не предложил абзацев, попробуйте ещё раз")
+    return {"text": "\n\n".join(a["de"].strip() for a in rows), "ru": "\n\n".join((a.get("ru") or "").strip() for a in rows)}
+
+
 ALERT_PLATFORMS = ["StepStone", "Indeed", "XING", "LinkedIn"]
 
 
@@ -280,7 +316,13 @@ def save(d):
         return "Добавьте поисковые запросы хотя бы к одному направлению"
     if not (d.get("location") or "").strip():
         return "Укажите город"
+    from .source_personio import parse_links
+    firmen, unklar = parse_links(_strs(d.get("firmen")))
+    if unklar:
+        return f"Не понял ссылку на сайт фирмы: {unklar[0][:80]}. Нужен адрес вида firma.jobs.personio.de"
     PROFILE_DIR.mkdir(exist_ok=True)
+    if d.get("bausteine") is not None:
+        (PROFILE_DIR / "bausteine.md").write_text(d["bausteine"].strip() + "\n", encoding="utf-8")
     (PROFILE_DIR / "profil.json").write_text(json.dumps(profil, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (PROFILE_DIR / "wuensche.md").write_text((d.get("wuensche") or "").strip() + "\n", encoding="utf-8")
     pb = d.get("planb")
@@ -312,6 +354,8 @@ def save(d):
     for s in d.get("sources") or []:
         if s.get("id") in {x["id"] for x in SOURCES}:
             cfg.setdefault(s["id"], {})["enabled"] = bool(s.get("enabled"))
+    if d.get("firmen") is not None:
+        cfg.setdefault("personio", {})["companies"] = firmen
     a = d.get("absender") or {}
     cfg["absender"] = {k: (a.get(k) or "").strip() for k in ("name", "ort", "telefon", "email")}
     b = cfg.setdefault("bewerbung", {})

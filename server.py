@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.collect import collect, collect_alerts_only, serp_used  # noqa: E402
 from app.core import DB, ROOT, STATUSES, default_category, load_config, load_env, now, save_env  # noqa: E402
 from app.filters import dedup_key, deadline, expired_reason, priority_employer, same_company  # noqa: E402
-from app import bewerbung, enrich, kontakt, llm, mail, scoring, setup, source_adzuna, source_jooble
+from app import bewerbung, dubletten, enrich, kontakt, llm, mail, scoring, setup, source_adzuna, source_jooble
 from app.scoring import ScoringError, prefilter, score_job, translate  # noqa: E402
 
 load_env()
@@ -108,7 +108,23 @@ def run_prefilter(cfg):
     return removed
 
 
+def remove_duplicates():
+    """Повторы одной вакансии с разных площадок — в архив (см. app/dubletten.py)."""
+    try:
+        dubletten.cleanup(db, progress.log)
+    except Exception as e:
+        progress.log(f"Повторы: ошибка {e}")
+
+
 def score_pending():
+    remove_duplicates()  # до оценки: повторы не оцениваем
+    n = _score_pending()
+    if n:
+        remove_duplicates()  # после: у части вакансий появился полный текст
+    return n
+
+
+def _score_pending():
     cfg = load_config()
     run_prefilter(cfg)
     try:  # до дорогой оценки: полный текст для вакансий, где было только название
@@ -439,6 +455,8 @@ class Handler(SimpleHTTPRequestHandler):
                                    "error": "" if dirs else "ИИ не предложил направлений"})
             if step == "alerts":
                 return self._json({"ok": True, "counts": setup.alerts_check()})
+            if step == "bausteine":
+                return self._json({"ok": True, **setup.draft_bausteine(d.get("text"))})
             if step == "geo":
                 return self._json({"ok": True, **setup.geo(d.get("city") or "", d.get("radius") or 50)})
             if step == "save":
@@ -519,7 +537,7 @@ class Handler(SimpleHTTPRequestHandler):
                 cfg = load_config()
                 if data.get("gehalt"):
                     cfg.setdefault("bewerbung", {})["gehaltsvorstellung"] = data["gehalt"]
-                letter = bewerbung.generate(job, cfg, data.get("fakten", ""))
+                letter = bewerbung.generate(job, cfg, data.get("fakten", ""), notiz=(data.get("notiz") or "").strip())
                 if job.get("contact_anrede"):
                     letter["anrede"] = job["contact_anrede"]
             folder = bewerbung.build_documents(job, letter)

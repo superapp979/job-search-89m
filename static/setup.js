@@ -31,6 +31,8 @@ const W_TXT = {
     city: "Город", radius: "Радиус, км", find: "Найти", land: "Земля", nearby: "Города в радиусе (можно поправить, по одному в строке)",
     s5: "Источники вакансий", s5t: "Отмечены источники, которые подходят для вашей земли. Остальные можно включить вручную.",
     fits: "подходит для вас", notFits: "другая земля или город", notEn: "вакансии в основном на английском (у вас английский ниже B2)",
+    firms: "Сайты фирм: добавить свои (по желанию)", firmsHint: "Программа сама проверяет фирмы вашего региона, чьи вакансии уже нашла. Если нужной фирмы нет, вставьте ссылку на её страницу вакансий вида firma.jobs.personio.de, по одной в строке.",
+    bs: "Свои абзацы для писем (по желанию)", bsHint: "Готовые абзацы о вашем опыте на немецком, между ними пустая строка. Для каждого письма ИИ возьмёт 1–3 подходящих и почти не изменит. Всё, что здесь написано, считается проверенными фактами.", bsStory: "Расскажите своими словами, что сделали на прошлых местах и почему ищете эту работу", bsStoryPh: "Например: в прошлой фирме я ввёл новую систему учёта и обучил коллег…", bsDraft: "✨ Предложить абзацы", bsRu: "Перевод, чтобы проверить", bsCheck: "Проверьте факты: исправьте или удалите всё, что неточно.", bsReplace: "Заменить текущие абзацы новым черновиком?",
     s5keys: "Ещё Jooble, Adzuna и Google Jobs: им нужен бесплатный ключ, добавите его на последнем шаге.",
     s6: "План Б (по желанию)", s6t: "Если параллельно хотите искать работу-мост: подработку или офисную работу на время, пока ищете основную. У плана Б свои направления и своя оценка.",
     pbOn: "Искать и план Б", pbText: "Какая работа подойдёт как мост? Своими словами", pbSuggest: "Предложить направления", pbName: "Название",
@@ -85,6 +87,8 @@ const W_TXT = {
     city: "Ort", radius: "Umkreis, km", find: "Suchen", land: "Bundesland", nearby: "Orte im Umkreis (anpassbar, je Zeile einer)",
     s5: "Stellenquellen", s5t: "Markiert sind Quellen, die zu Ihrem Bundesland passen. Andere können Sie selbst einschalten.",
     fits: "passt zu Ihnen", notFits: "anderes Bundesland oder anderer Ort", notEn: "Stellen meist auf Englisch (Ihr Englisch unter B2)",
+    firms: "Firmenseiten: eigene hinzufügen (optional)", firmsHint: "Das Programm prüft selbst die Firmen Ihrer Region, deren Stellen es schon gefunden hat. Fehlt eine Firma, fügen Sie den Link zu ihrer Stellenseite ein (firma.jobs.personio.de), je Zeile einer.",
+    bs: "Eigene Absätze für Anschreiben (optional)", bsHint: "Fertige Absätze über Ihre Erfahrung, dazwischen eine Leerzeile. Für jedes Anschreiben nimmt die KI 1–3 passende und ändert sie kaum. Alles hier gilt als geprüfter Fakt.", bsStory: "Erzählen Sie in eigenen Worten, was Sie bisher gemacht haben und warum Sie diese Arbeit suchen", bsStoryPh: "z. B.: In meiner letzten Firma habe ich ein neues System eingeführt und Kollegen geschult …", bsDraft: "✨ Absätze vorschlagen", bsRu: "Übersetzung zur Kontrolle", bsCheck: "Bitte Fakten prüfen: Ungenaues korrigieren oder löschen.", bsReplace: "Aktuelle Absätze durch den neuen Entwurf ersetzen?",
     s5keys: "Außerdem Jooble, Adzuna und Google Jobs: sie brauchen einen kostenlosen Schlüssel (letzter Schritt).",
     s6: "Plan B (optional)", s6t: "Wenn Sie parallel einen Brückenjob suchen: Nebenjob oder Büroarbeit für die Übergangszeit. Plan B hat eigene Richtungen und eine eigene Bewertung.",
     pbOn: "Auch Plan B suchen", pbText: "Welche Arbeit passt als Brücke? In eigenen Worten", pbSuggest: "Richtungen vorschlagen", pbName: "Name",
@@ -111,9 +115,9 @@ const W_TXT = {
   },
 };
 const PRICE = {  // примерная цена 1 000 оценок (вход ~4 000 токенов с кэшем, ответ ~800)
-  "gpt-5-mini": "≈ 2 $", "gpt-5": "≈ 10 $", "gpt-5-nano": "≈ 0,5 $ (слабее)",
+  "gpt-6-luna": "≈ 1 $", "gpt-6.1-terra": "≈ 7 $", "gpt-6.2-sol": "≈ 13 $",
   "claude-opus-5-5": "≈ 25 $ (самая умная)", "claude-sonnet-5-5": "≈ 12 $", "claude-haiku-5-5": "≈ 0,7 $ (самая дешёвая)",
-  "gemini-2.5-flash": "≈ 3 $", "gemini-2.5-pro": "≈ 10 $",
+  "gemini-3.5-flash-lite": "≈ 3 $", "gemini-3.8-flash": "≈ 12 $",
 };
 const LEVELS = ["keine", "A1", "A2", "B1", "B2", "C1", "C2", "muttersprache"];
 const PREFS = ["wenig_telefon", "aufstieg_wichtig", "ohne_zeitarbeit", "grosser_arbeitgeber", "team_wichtig"];
@@ -134,6 +138,7 @@ async function openSetup(step, single) {
     planb: st.planb || { enabled: false, richtungen: [] }, sources: st.sources, absender: st.absender || {},
     location: st.location, radius: st.radius_km || 50, cv_pdf: st.bewerbung?.cv_pdf || "",
     wuensche: st.wuensche || "", wuensche_planb: st.wuensche_planb || "", eintritt: st.bewerbung?.eintritt || "",
+    bausteine: st.bausteine || "", firmen: st.firmen || [],
     min_salary: st.min_salary || 0, provider: st.provider, model: st.model, single: !!single,
   };
   $("#wizard").hidden = false;
@@ -291,10 +296,11 @@ function wStep5() {
   return `<h2>${wt("s5")}</h2><p>${wt("s5t")}</p>
     ${(W.sources || []).map((s) => `<label class="w-src ${s.fits ? "" : "dim"}"><input type="checkbox" data-src="${s.id}" ${s.enabled ? "checked" : ""}>
       <span>${wesc(s.name)}<br><span class="muted">${s.fits ? wt("fits") : s.why === "english" ? wt("notEn") : wt("notFits")}</span></span></label>`).join("")}
+    <label class="lbl">${wt("firms")}<span class="w-hint">${wt("firmsHint")}</span><textarea id="wFirms" rows="3" placeholder="firma.jobs.personio.de">${wesc(lines(W.firmen))}</textarea></label>
     <p class="muted">${wt("s5keys")}</p>
     <p class="w-hint">${wt("alertsLater")}</p>`;
 }
-function readStep5() { document.querySelectorAll("[data-src]").forEach((c) => { const s = W.sources.find((x) => x.id === c.dataset.src); if (s) s.enabled = c.checked; }); }
+function readStep5() { if ($("#wFirms")) W.firmen = unlines($("#wFirms").value); document.querySelectorAll("[data-src]").forEach((c) => { const s = W.sources.find((x) => x.id === c.dataset.src); if (s) s.enabled = c.checked; }); }
 
 function wStep6() {
   const pb = W.planb;
@@ -324,12 +330,18 @@ function wStep7() {
     <div class="w-row"><label class="lbl">${wt("ort")}<input id="wOrt" value="${wesc(a.ort)}"></label>
       <label class="lbl">${wt("tel")}<input id="wTel" value="${wesc(a.telefon)}"></label></div>
     <label class="lbl">${wt("email")}<input id="wMail" value="${wesc(a.email)}"></label>
-    <label class="lbl">${wt("start")}<input id="wStart" value="${wesc(W.eintritt)}" placeholder="${wesc(wt("startPh"))}"></label>`;
+    <label class="lbl">${wt("start")}<input id="wStart" value="${wesc(W.eintritt)}" placeholder="${wesc(wt("startPh"))}"></label>
+    <details class="w-block w-more" ${W.bausteine || W.bsStory ? "open" : ""}><summary>${wt("bs")}</summary>${hint("bsHint")}
+      <div class="w-ask"><label class="lbl">${wt("bsStory")}<textarea id="wBsStory" rows="3" placeholder="${wesc(wt("bsStoryPh"))}">${wesc(W.bsStory || "")}</textarea></label>
+        <p>${micBtn("wBsStory")}<button class="ghost small" data-w="bsDraft">${wt("bsDraft")}</button></p></div>
+      <label class="lbl"><textarea id="wBs" rows="10">${wesc(W.bausteine)}</textarea></label>
+      ${W.bsRu ? `<p class="bad">${wt("bsCheck")}</p>${LANG === "ru" ? `<div class="w-hint"><b>${wt("bsRu")}</b><br>${wesc(W.bsRu).replace(/\n/g, "<br>")}</div>` : ""}` : ""}
+    </details>`;
 }
 function readStep7() {
   if (!$("#wName")) return;
   W.absender = { name: $("#wName").value, ort: $("#wOrt").value, telefon: $("#wTel").value, email: $("#wMail").value };
-  W.eintritt = $("#wStart").value;
+  W.eintritt = $("#wStart").value; W.bausteine = $("#wBs").value; W.bsStory = $("#wBsStory").value;
 }
 
 function wStep8() {
@@ -435,6 +447,12 @@ async function wAction(a, btn) {
     if (r.ok) { W.geo = r.geo; W.location = r.geo.ort; W.radius = +$("#wRad").value; W.sources = r.sources; wRender(); }
     return;
   }
+  if (a === "bsDraft") {
+    if (W.bausteine.trim() && !confirm(wt("bsReplace"))) return;
+    const r = await wCall("/api/setup/bausteine", { text: W.bsStory }, btn);
+    if (r.ok) { W.bausteine = r.text; W.bsRu = r.ru; wRender(); }
+    return;
+  }
   if (a === "pbSuggest") {
     const r = await wCall("/api/setup/planb", { text: $("#wPbText").value }, btn);
     if (r.ok) { W.planb = { ...W.planb, ...r.profil, enabled: true }; W.wuensche_planb = $("#wPbText").value; wRender(); }
@@ -443,7 +461,7 @@ async function wAction(a, btn) {
   if (a === "save") {
     const r = await wCall("/api/setup/save", { profil: W.profil, planb: W.planb, wuensche: W.wuensche, wuensche_planb: W.wuensche_planb,
       location: W.location, radius_km: W.radius, geo: W.geo, sources: W.sources, absender: W.absender, eintritt: W.eintritt,
-      cv_pdf: W.cv_pdf, min_salary: W.min_salary, ui_lang: LANG }, btn);
+      cv_pdf: W.cv_pdf, bausteine: W.bausteine, firmen: W.firmen, min_salary: W.min_salary, ui_lang: LANG }, btn);
     if (r.ok) { W.st.setup_done = true; W.step = 8; wRender(); wMsg(wt("saveOk")); schedulePoll(500); }
     return;
   }

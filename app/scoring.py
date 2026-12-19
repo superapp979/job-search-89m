@@ -234,11 +234,11 @@ def lang_rule():
     return "SPRACHE: Schreibe ALLE Felder mit Endung _ru auf RUSSISCH, in sauberer kyrillischer Schrift."
 
 
-def _chat(messages, json_mode=True, timeout=180, effort=None, files=()):
+def _chat(messages, json_mode=True, timeout=180, effort=None, files=(), model=None):
     """Запрос к выбранному ИИ (OpenAI, Claude или Gemini — app/llm.py)."""
     from . import llm
     try:
-        return llm.chat(messages, json_mode=json_mode, timeout=timeout, effort=effort, files=files, on_usage=on_usage)
+        return llm.chat(messages, json_mode=json_mode, timeout=timeout, effort=effort, files=files, on_usage=on_usage, m=model)
     except llm.LLMError as e:
         raise ScoringError(str(e))
 
@@ -282,6 +282,18 @@ def _check_deutsch(ai, desc):
         ai["deutsch_gefordert"] = line[:150] or "nicht angegeben"
 
 
+def _description(job):
+    """Текст вакансии для модели. В письмах-подписках вместо текста бывает только строка с зарплатой: без явного указания
+    модель пишет «обязанности не указаны» и ставит 0/10, и хорошая вакансия теряется."""
+    d = (job.get("description") or "").strip()
+    if len(d) >= 300:
+        return d[:6000]
+    return ("(ACHTUNG: Der Anzeigentext liegt uns NICHT vor, nur der Titel. Das ist KEIN Mangel der Stelle. Leite fachgebiet, "
+            "zielrichtung, niveau und RELEVANZ aus Titel und Firma ab: was machen Stellen mit diesem Titel üblicherweise? "
+            "Fehlende Aufgaben sind KEIN Grund für relevanz 0, fachgebiet \"unklar\" oder zielrichtung \"keine\". "
+            "anforderungen bleibt leer, nichts erfinden.)\n" + d)
+
+
 def score_job(job, cfg, kind=None):
     """Оценка по профилю: kind "main" — основной поиск, "planb" — план Б (по умолчанию — по категории вакансии)."""
     kind = kind or ("planb" if job.get("category") == "planb" else "main")
@@ -292,7 +304,7 @@ def score_job(job, cfg, kind=None):
         title=job["title"], company=job["company"], location=job["location"],
         distance=job["distance_km"], remote="ja" if job["remote"] else "nein",
         zeitarbeit="ja" if job["zeitarbeit"] else "nein",
-        description=(job["description"] or "(keine Beschreibung verfügbar, nur nach Titel bewerten)")[:6000])
+        description=_description(job))
     content = _chat([{"role": "system", "content": build_static(profil, kind)}, {"role": "user", "content": prompt}])
     try:
         ai = json.loads(content)

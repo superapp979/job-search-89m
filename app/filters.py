@@ -29,27 +29,100 @@ def same_company(key_a, key_b):
     return a == b if n == 1 and (a[0] in _GENERIC_COMPANY or len(a[0]) < 3) else True
 
 
-# Уровень должности: кандидат стартует с Junior/Mitarbeiter/Koordination — не руководитель и не менеджер проекта/продукта
+# ---------- Уровень должности ----------
+# Что считать «слишком высоким», зависит от человека: всё берётся из его профиля (decisions/manager-titles).
 _LEAD = re.compile(r"(?<!beg)leiter|leitung|\blead\b|teamlead|head\b|chief|direktor|director|architekt|architect|vorstand|geschäftsführ", re.I)
 _MGR = re.compile(r"projekt\s*-?\s*manag|project\s*-?\s*manag|produkt\s*-?\s*manag|product\s*-?\s*manag|product\s*owner"
                   r"|\bmanager|managerin|\bmanagement\b", re.I)
-_MGR_OK = re.compile(r"prozess\s*-?\s*manag|process manag|account manag|application manag|anwendung"
-                     r"|automation\s*-?\s*manag|automatisierungs\s*-?\s*manag|\bki\s*-?\s*manag|\bai\s*-?\s*manag", re.I)
+_MGR_OK = re.compile(r"prozess\s*-?\s*manag|process manag|account manag|application manag|anwendung", re.I)  # обычно специалисты
 # Слова из title_exclude, которые не отсеивают, если в названии явно Junior/Trainee (напр. «Junior Projektleiter»)
 _JUNIOR_OVERRIDE = {"projektleit"}
 _JUNIOR = re.compile(r"junior|trainee|einstieg|einsteiger|absolvent|associate|assisten|quereinst|nachwuchs", re.I)
+_LEAD_WORDS = {"head of"}  # слова из title_exclude, которые снимает галочка «руководящие должности подходят»
+
+# Слова-должности и общие слова: по ним не видно, какая это область
+_ROLE = re.compile(r"projekt|project|produkt|product|manage(?:r|ment)\w*|leit(?:er|ung)\w*|mitarbeiter\w*|sachbearbeit\w*|fachkraft|spe[zc]ialist\w*|"
+                   r"referent\w*|assisten[tz]\w*|koordinat\w*|owner|junior|senior|trainee|kauf(?:mann|frau|leute)|team|consultant|"
+                   r"experte\w*|expertin|stelle|bereich|verantwortlich\w*", re.I)
+_SUFFIX = re.compile(r"(isierung|isieren|ierung|ungen|ung|erinnen|erin|innen|iker|ik|er|in|en|e|n|(?<!s)s)$")
+_SHORT = {"it": r"\bit\b", "ki": r"\bki\b|\bai\b|künstliche\w* intelligenz", "ai": r"\bki\b|\bai\b", "hr": r"\bhr\b|personal",
+          "sap": r"\bsap\b", "crm": r"\bcrm\b", "rpa": r"\brpa\b", "edv": r"\bedv\b"}
+_SYNONYM = [  # немецкий корень → английские названия той же области
+    ("vertrieb", "vertrieb|sales"), ("verkauf", "verkauf|sales"), ("prozess", "prozess|process"), ("automat", "automat"),
+    ("einkauf", "einkauf|procurement|purchas"), ("buchhalt", "buchhalt|accounting|finan[zc]"), ("finanz", "finan[zc]"),
+    ("controll", "controll"), ("lager", "lager|warehouse|logisti[ck]"), ("logist", "logisti[ck]|supply chain"),
+    ("personal", "personal|\\bhr\\b|human resources|recruit"), ("qualit", "qualität|quality"), ("kund", "kunden|customer")]
+_FILL = {"und", "oder", "für", "mit", "der", "die", "das", "im", "in", "von", "bei", "zur", "zum", "ohne", "reine", "reiner",
+         "klassische", "klassischer", "allgemeine", "allgemeiner", "arbeit", "deutsch", "deutschland"}
+
+
+def _stems(phrases):
+    """«Digitalisierung», «Finanzbuchhalter» → корни слов, по которым узнаётся область: digital, finanzbuchhalt."""
+    out = set()
+    for w in re.findall(r"[a-zäöüß]+", " ".join(phrases).lower()):
+        if w in _SHORT:
+            out.add(_SHORT[w])
+            continue
+        if w in _FILL:
+            continue
+        w = _ROLE.sub("", w)
+        s = _SUFFIX.sub("", re.sub(r"(?<!s)s$", "", w)) if len(w) > 6 else w
+        s = s if len(s) >= 4 else w
+        if len(s) >= 4:
+            out.add(s)
+            out.update(rx for root, rx in _SYNONYM if root in s)
+    return out
+
+
+_WISH_CACHE = [0.0, None]
+
+
+def _wish():
+    """Из профиля (основного и плана Б): подходит ли руководство, какие названия человек ищет сам, его области и запреты."""
+    import time
+    if _WISH_CACHE[1] and time.time() - _WISH_CACHE[0] < 60:  # вызывается на каждую вакансию
+        return _WISH_CACHE[1]
+    from .core import load_profil
+    titles, topic, off, lead, found = [], [], [], False, False
+    for kind in ("main", "planb"):
+        p = load_profil(kind) or {}
+        found = found or bool(p.get("richtungen"))
+        lead = lead or bool(p.get("fuehrung_ok"))
+        off += p.get("nicht_passend") or []
+        for r in p.get("richtungen") or []:
+            titles += (r.get("queries") or []) + (r.get("beispiele") or [])
+            topic += [r.get("name") or ""]
+    on = _stems(titles + topic)
+    off = {s for s in _stems(off) if s not in on and not s.startswith("\\b")}  # «IT-Support» в запретах не запрещает всю IT
+    rx = lambda words: re.compile("|".join(sorted(words, key=len, reverse=True)), re.I) if words else None
+    wanted = [w for w in ([x for x in re.findall(r"[a-zäöüß]+", _GENDER.sub(" ", t.lower())) if x not in _FILL] for t in titles) if w]
+    _WISH_CACHE[:] = [time.time(), {"profil": found, "lead": lead, "on": rx(on), "off": rx(off), "wanted": wanted}]
+    return _WISH_CACHE[1]
+
+
+def _asked_for(title, rx):
+    """Человек сам ищет такую должность: запрос «Teamleiter Lager» пропускает «Teamleiter (m/w/d) Lager und Versand»."""
+    t = title.lower()
+    return any(rx.search(" ".join(words)) and all(re.sub(r"in$", "", w) in t for w in words) for words in _wish()["wanted"])
 
 
 def level_filter(title, public=False, lead_ok=None):
-    """public=True — госслужба: там почти никогда не пишут «Junior», поэтому «Manager/Projektmanagement»
-    не отсеиваем по названию — опыт проверяет оценка ИИ по тексту."""
+    """Руководящие должности и «Manager». Пропускаем, если человек отметил «руководящие должности подходят», сам ищет
+    такие названия или (для Manager/Product Owner) область в названии — его: в Германии это часто обычный специалист,
+    а опыт и руководство проверит оценка ИИ по тексту.
+    public=True — госслужба: там почти никогда не пишут «Junior», поэтому «Manager» по названию не отсеиваем."""
     t = title or ""
     if _JUNIOR.search(t):
         return None
-    if _LEAD.search(t) and not (lead_ok and re.search(lead_ok, t, re.I)):
+    w = _wish()
+    if w["lead"]:
+        return None
+    if _LEAD.search(t) and not (lead_ok and re.search(lead_ok, t, re.I)) and not _asked_for(t, _LEAD):
         return "уровень: руководящая роль"
-    if not public and _MGR.search(t) and not _MGR_OK.search(t):
-        return "уровень: менеджер/PM без пометки Junior"
+    if not public and _MGR.search(t) and not _MGR_OK.search(t) and not _asked_for(t, _MGR):
+        on_topic = not w["profil"] or (w["on"] and w["on"].search(t) and not (w["off"] and w["off"].search(t)))
+        if not on_topic:
+            return "уровень: менеджер/PM не по вашим направлениям"
     return None
 
 
@@ -57,10 +130,12 @@ def title_filter(title, cat_cfg, cfg, public=False):
     """Возвращает причину отсева или None."""
     t = (title or "").lower()
     skip = set(cat_cfg.get("title_exclude_skip", []))  # план Б: «Filialleitung» сюда как раз подходит
+    if _wish()["lead"]:
+        skip |= _LEAD_WORDS
     for w in cfg["title_exclude"] + cat_cfg.get("title_exclude", []):
         if w in skip:
             continue
-        if w in t and not (w in _JUNIOR_OVERRIDE and _JUNIOR.search(t)):
+        if w in t and not (w in _JUNIOR_OVERRIDE and _JUNIOR.search(t)) and not _asked_for(t, re.compile(re.escape(w), re.I)):
             return f"в названии «{w}»"
     lvl = level_filter(title, public, cat_cfg.get("lead_ok"))
     if lvl:

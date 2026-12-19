@@ -17,7 +17,9 @@
 ## База знаний `knowledge/`
 Перед заметными изменениями прочитай `knowledge/index.md` и подходящие заметки: там записано, *почему* сделано именно так. Ключевые заметки:
 - `decisions/profile-scoring.md` — оценка;
-- `decisions/regional-sources.md` — источники.
+- `decisions/regional-sources.md`, `decisions/company-sites.md` — источники;
+- `decisions/ai-models.md` — модели ИИ (что делать, когда провайдер отключил модель);
+- `decisions/letters.md` — письма.
 
 После изменения поведения допиши или обнови заметку (`decisions/<тема>.md`), добавь строку в `decisions/index.md` и запись в `knowledge/log.md`. Если у тебя есть инструменты `okf_*` (OKF Agent Memory), можешь пользоваться ими — это необязательно.
 

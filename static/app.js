@@ -1,6 +1,6 @@
 const STATUS_KEYS = ["neu", "interessant", "unterlagen", "beworben", "antwort", "interview", "angebot", "absage", "archiv"];
 const LABEL = (s) => t(`st.${s}`);
-const SOURCE_KEYS = ["arbeitsagentur", "google", "adzuna", "jooble", "arbeitnow", "bund", "karriere_nrw", "interamt", "mail_alert", "manuell"];
+const SOURCE_KEYS = ["arbeitsagentur", "google", "adzuna", "jooble", "arbeitnow", "bund", "karriere_nrw", "interamt", "personio", "mail_alert", "manuell"];
 const srcLabel = (j) => j.source === "google" && j.via ? `Google Jobs · ${j.via}`
   : j.source === "mail_alert" ? `${t("src.mail_alert")} · ${j.via || ""}` : t(`src.${j.source}`);
 const catLabel = (c) => { const k = `cat.${c}`; const v = t(k); return v === k ? (status?.categories?.[c] || c) : v; };
@@ -570,9 +570,15 @@ function renderApply(j) {
       ? `<details class="addcontact"><summary>${t("ini.addContact")}</summary>${contactHtml(j)}</details>` : contactHtml(j);
     box.innerHTML = way + contact + `<label class="lbl">${t("a.salary")}
         <input id="gehalt" placeholder="${esc(t("a.salaryPh"))}"></label>
+      ${noteHtml(j, "")}
       <button id="btnGen">${t("a.gen")}</button>
       <span class="muted" id="genMsg">${t("a.genHint")}</span>`;
-    $("#btnGen").onclick = () => genLetter(j, $("#gehalt").value.trim() ? { gehalt: $("#gehalt").value.trim() } : {});
+    $("#btnGen").onclick = () => {
+      const body = {};
+      if ($("#gehalt").value.trim()) body.gehalt = $("#gehalt").value.trim();
+      if ($("#noteRu").value.trim()) body.notiz = $("#noteRu").value.trim();
+      genLetter(j, body);
+    };
     bindContact(j);
     return;
   }
@@ -590,12 +596,18 @@ function renderApply(j) {
       <button id="btnFolder" class="small neutral">${t("a.folder")}</button>
       <span class="muted" id="genMsg"></span>
     </div>
+    <details class="notebox"${L.notiz ? " open" : ""}><summary>${t("a.note")}</summary>${noteHtml(j, L.notiz || "", true)}
+      <button id="btnRegenNote" class="small neutral">${t("a.regenNote")}</button></details>
     <div class="row">${(j.files || []).map((f) => `<a href="${f.url}" target="_blank">📄 ${esc(f.name)}</a>`).join(" ")}</div>
     ${APPLIED.includes(j.status) ? `<div class="muted">✅ ${esc(t("a.sentDone"))}</div>` : `<div class="muted">${t("a.next")}</div>
     <div class="row"><button id="btnSent" class="small">${t("a.sentBtn")}</button></div>`}` + sendHtml(j);
   bindContact(j); bindSend(j);
   $("#btnSaveL").onclick = () => genLetter(j, { betreff: $("#lBetreff").value, anrede: $("#lAnrede").value, text: $("#lText").value });
-  $("#btnRegen").onclick = () => { if (confirm(t("a.regenConfirm"))) genLetter(j, {}); };
+  $("#btnRegen").onclick = () => { if (confirm(t("a.regenConfirm"))) genLetter(j, L.notiz ? { notiz: L.notiz } : {}); };
+  $("#btnRegenNote").onclick = () => {
+    const n = $("#noteRu").value.trim();
+    if (confirm(t("a.regenConfirm"))) genLetter(j, n ? { notiz: n } : {});
+  };
   $("#btnFolder").onclick = async () => { const r = await api(`/api/jobs/${j.id}/open-folder`, {}); if (!r.ok) toast(r.error); };
   if ($("#btnSent")) $("#btnSent").onclick = async () => {
     $("#btnSent").disabled = true;
@@ -604,6 +616,15 @@ function renderApply(j) {
     toast(t("a.sentToast", { c: j.company || j.title }));
     load();
   };
+}
+
+// Личная заметка кандидата «почему именно сюда»: из неё ИИ пишет первый абзац письма
+function noteHtml(j, value, bare) {
+  const top = (j.score || 0) >= 75;
+  const field = `<textarea id="noteRu" rows="4" placeholder="${esc(t("a.notePh"))}">${esc(value)}</textarea>
+    <div class="muted">${t("a.noteHint")}</div>`;
+  if (bare) return field;
+  return `<label class="lbl${top ? " notetop" : ""}">${top ? `<b>${t("a.noteTop")}</b><br>` : ""}${t("a.note")}${field}</label>`;
 }
 
 async function genLetter(j, body) {
