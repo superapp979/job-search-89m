@@ -98,7 +98,7 @@ def run_prefilter(cfg):
             return removed
         for j in batch:
             rel = res[j["id"]]
-            db.x("UPDATE jobs SET pre_relevanz=? WHERE id=?", (rel, j["id"]))
+            db.x("UPDATE jobs SET pre_relevanz=?, category=? WHERE id=?", (rel, j["category"], j["id"]))  # category: могла стать «planb»
             if rel < cfg.get("prefilter_min_relevanz", 3) and j["status"] == "neu" and not priority_employer(j["company"], cfg):
                 db.x("UPDATE jobs SET filter_reason=?, status='archiv' WHERE id=?",
                      (f"не по профилю (быстрый отбор: {rel}/10)", j["id"]))

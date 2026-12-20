@@ -1,3 +1,6 @@
+## 2026-12-20 — план Б: две ошибки
+* Вакансии без направления (рассылки, госпорталы, сайты фирм) теперь сравниваются и с планом Б; языки план Б берёт из основного профиля (`decisions/plan-b.md`).
+
 ## 2026-12-18 — модели, повторы, отбор по профилю, письма, сайты фирм
 * Новые заметки: `decisions/ai-models.md`, `decisions/fuzzy-duplicates.md`, `decisions/manager-titles.md`, `decisions/company-sites.md`, `decisions/letters.md`.
 * Вакансия без текста оценивается по названию: отсутствие текста больше не даёт 0 (`scoring._description`, `decisions/needs-text-marker.md`).

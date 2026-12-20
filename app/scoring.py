@@ -168,6 +168,8 @@ def _need_profil(kind):
     if not profil or not profil.get("richtungen"):
         what = "плана Б" if kind == "planb" else "поиска"
         raise ScoringError(f"Нет профиля {what}: заполните его в мастере первого запуска (Настройки → Профиль)")
+    if kind == "planb" and not profil.get("sprachen"):  # языки указывают один раз, в основном профиле
+        profil = {**profil, "sprachen": (load_profil("main") or {}).get("sprachen") or {}}
     return profil
 
 
@@ -475,12 +477,14 @@ def stop_reason(ai, profil=None):
 
 
 def prefilter(jobs):
-    """Быстрый отбор пачкой по названиям: {id: relevanz}. ~30 вакансий за один дешёвый запрос."""
+    """Быстрый отбор пачкой по названиям: {id: relevanz}. ~30 вакансий за один дешёвый запрос.
+    Если план Б включён, все вакансии сравниваются и с ним: рассылки, госпорталы и сайты фирм приходят без направления.
+    Когда план Б подходит лучше, у вакансии меняется category (в переданном словаре) — сохраняет вызывающий код."""
     from .core import load_profil
-    res = {}
-    for kind, group in (("main", [j for j in jobs if j.get("category") != "planb"]),
-                        ("planb", [j for j in jobs if j.get("category") == "planb"])):
+    found = {}
+    for kind, group in (("main", [j for j in jobs if j.get("category") != "planb"]), ("planb", jobs)):
         profil = load_profil(kind)
+        res = found[kind] = {}
         if not group or not profil:
             continue
         items = "\n".join(f"{j['id']}: {j['title']} — {j['company']} — {(j.get('description') or '')[:150].replace(chr(10), ' ')}"
@@ -492,12 +496,22 @@ def prefilter(jobs):
             res.update(json.loads(content))
         except json.JSONDecodeError:
             raise ScoringError(f"Быстрый отбор: модель вернула не JSON: {content[:200]}")
+
+    def rel(kind, j):
+        try:
+            return max(0, min(10, int(found[kind].get(str(j["id"])))))
+        except (TypeError, ValueError):
+            return None
+
     out = {}
     for j in jobs:
-        try:
-            out[j["id"]] = max(0, min(10, int(res.get(str(j["id"])))))
-        except (TypeError, ValueError):
-            out[j["id"]] = 5  # нет ответа — пропускаем на полную оценку, чтобы не потерять вакансию
+        b = rel("planb", j)
+        a = b if j.get("category") == "planb" else rel("main", j)
+        if a is None:
+            a = 5  # нет ответа — пропускаем на полную оценку, чтобы не потерять вакансию
+        if j.get("category") != "planb" and b is not None and b >= 5 and b > a:
+            j["category"], a = "planb", b
+        out[j["id"]] = a
     return out
 
 
